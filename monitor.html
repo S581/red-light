@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Monitor — Traffic Light Control</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    min-height: 100vh;
+    background: #0f172a;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    color: #e0e0e0;
+    gap: 28px;
+    padding: 28px 16px;
+  }
+
+  .header { text-align: center; display: flex; flex-direction: column; gap: 6px; }
+  h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #e2e8f0; }
+  .subtitle { font-size: 0.82rem; color: #64748b; letter-spacing: 0.04em; }
+
+  .panel {
+    background: #1e293b; border: 1px solid #334155; border-radius: 24px;
+    padding: 36px 28px; display: flex; flex-direction: column;
+    align-items: center; gap: 28px; width: 100%; max-width: 400px;
+    box-shadow: 0 24px 64px rgba(0,0,0,0.4);
+  }
+
+  .panel-label { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: #475569; align-self: flex-start; }
+
+  .mini-housing {
+    background: #111827; border: 2px solid #334155; border-radius: 18px;
+    padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .mini-bulb { width: 44px; height: 44px; border-radius: 50%; transition: background 0.4s, box-shadow 0.4s; }
+  .mini-bulb.red    { background: #3b1018; }
+  .mini-bulb.orange { background: #2d1e08; }
+  .mini-bulb.green  { background: #0d2b17; }
+  .mini-bulb.red.active    { background: radial-gradient(circle at 35% 35%, #ff8080, #e53e3e); box-shadow: 0 0 16px 6px rgba(229,62,62,0.5); }
+  .mini-bulb.orange.active { background: radial-gradient(circle at 35% 35%, #ffd080, #dd6b20); box-shadow: 0 0 16px 6px rgba(221,107,32,0.5); }
+  .mini-bulb.green.active  { background: radial-gradient(circle at 35% 35%, #80ff9f, #38a169); box-shadow: 0 0 16px 6px rgba(56,161,105,0.5); }
+  .mini-pole { width: 6px; height: 20px; background: #334155; border-radius: 2px; margin: 0 auto; }
+  .mini-base { width: 32px; height: 5px; background: #334155; border-radius: 2px; }
+
+  .controls { display: flex; flex-direction: column; gap: 12px; width: 100%; }
+
+  .light-btn {
+    display: flex; align-items: center; gap: 16px;
+    width: 100%; padding: 18px 22px;
+    border: 2px solid transparent; border-radius: 14px;
+    background: #0f172a; color: #94a3b8;
+    font-size: 1rem; font-weight: 600; cursor: pointer;
+    letter-spacing: 0.04em; text-transform: uppercase;
+    transition: all 0.2s ease;
+  }
+  .light-btn:hover  { transform: translateY(-1px); }
+  .light-btn:active { transform: scale(0.98); }
+
+  .btn-icon { width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0; transition: box-shadow 0.3s; }
+  .btn-text { display: flex; flex-direction: column; gap: 2px; text-align: left; }
+  .btn-desc { font-size: 0.68rem; font-weight: 400; text-transform: none; color: #475569; transition: color 0.2s; }
+  .btn-checkmark { margin-left: auto; font-size: 1.1rem; opacity: 0; transition: opacity 0.2s; }
+  .light-btn.selected .btn-checkmark { opacity: 1; }
+  .light-btn.selected .btn-desc { color: inherit; opacity: 0.65; }
+
+  .light-btn.red    .btn-icon { background: #e53e3e; }
+  .light-btn.red    { border-color: #4a1515; }
+  .light-btn.red:hover    { border-color: #e53e3e; color: #fc8181; }
+  .light-btn.red:hover    .btn-icon { box-shadow: 0 0 12px rgba(229,62,62,0.6); }
+  .light-btn.red.selected { border-color: #e53e3e; background: #2d0a0a; color: #fc8181; }
+  .light-btn.red.selected .btn-icon { box-shadow: 0 0 16px rgba(229,62,62,0.7); }
+
+  .light-btn.orange    .btn-icon { background: #dd6b20; }
+  .light-btn.orange    { border-color: #3d2008; }
+  .light-btn.orange:hover    { border-color: #dd6b20; color: #f6ad55; }
+  .light-btn.orange:hover    .btn-icon { box-shadow: 0 0 12px rgba(221,107,32,0.6); }
+  .light-btn.orange.selected { border-color: #dd6b20; background: #2d1500; color: #f6ad55; }
+  .light-btn.orange.selected .btn-icon { box-shadow: 0 0 16px rgba(221,107,32,0.7); }
+
+  .light-btn.green    .btn-icon { background: #38a169; }
+  .light-btn.green    { border-color: #0a2e18; }
+  .light-btn.green:hover    { border-color: #38a169; color: #68d391; }
+  .light-btn.green:hover    .btn-icon { box-shadow: 0 0 12px rgba(56,161,105,0.6); }
+  .light-btn.green.selected { border-color: #38a169; background: #052012; color: #68d391; }
+  .light-btn.green.selected .btn-icon { box-shadow: 0 0 16px rgba(56,161,105,0.7); }
+
+  .conn-badge {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 0.76rem; color: #64748b;
+    padding: 6px 16px; border-radius: 50px;
+    background: #111827; border: 1px solid #1e293b;
+  }
+  .conn-dot { width: 8px; height: 8px; border-radius: 50%; background: #374151; transition: background 0.3s; }
+  .conn-badge.connected .conn-dot { background: #22c55e; animation: pulse 2s infinite; }
+  .conn-badge.connected { color: #94a3b8; }
+  .conn-badge.error .conn-dot { background: #ef4444; }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(0.75)} }
+
+  #roomScreen {
+    position: fixed; inset: 0;
+    background: #0f172a;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 20px; padding: 32px;
+    z-index: 100;
+  }
+  #roomScreen h2 { font-size: 1.2rem; font-weight: 700; color: #e2e8f0; text-align: center; }
+  #roomScreen p  { font-size: 0.82rem; color: #64748b; text-align: center; max-width: 280px; line-height: 1.6; }
+
+  .room-input {
+    width: 100%; max-width: 300px;
+    padding: 14px 20px; border-radius: 12px;
+    border: 2px solid #334155; background: #1e293b;
+    color: #e2e8f0; font-size: 1.1rem; font-family: monospace;
+    letter-spacing: 0.12em; text-align: center; outline: none;
+    transition: border-color 0.2s;
+  }
+  .room-input:focus { border-color: #6366f1; }
+
+  .join-btn {
+    width: 100%; max-width: 300px;
+    padding: 14px; border-radius: 12px; border: none;
+    background: #4f46e5; color: white;
+    font-size: 1rem; font-weight: 700; cursor: pointer;
+    transition: background 0.2s, transform 0.1s;
+  }
+  .join-btn:hover  { background: #6366f1; }
+  .join-btn:active { transform: scale(0.98); }
+
+  .room-code { font-size: 0.72rem; color: #475569; font-family: monospace; letter-spacing: 0.1em; }
+
+  #mainContent { display: none; width: 100%; flex-direction: column; align-items: center; gap: 28px; }
+  #mainContent.visible { display: flex; }
+</style>
+</head>
+<body>
+
+<div id="roomScreen">
+  <h1>🎛️ Monitor</h1>
+  <h2>Enter Room Code</h2>
+  <p>Type the room code shown on the Teacher page, or paste the full teacher URL to extract it automatically.</p>
+  <input class="room-input" id="roomInput" type="text" placeholder="e.g. abc123" autocomplete="off" spellcheck="false" />
+  <button class="join-btn" onclick="joinRoom()">Connect to Classroom</button>
+</div>
+
+<div id="mainContent">
+  <div class="header">
+    <h1>🎛️ Monitor</h1>
+    <p class="subtitle">Traffic Light Control Panel</p>
+  </div>
+
+  <div class="panel">
+    <span class="panel-label">Live Preview</span>
+    <div style="display:flex;flex-direction:column;align-items:center;gap:0">
+      <div class="mini-housing">
+        <div class="mini-bulb red active" id="mRed"></div>
+        <div class="mini-bulb orange" id="mOrange"></div>
+        <div class="mini-bulb green" id="mGreen"></div>
+      </div>
+      <div class="mini-pole"></div>
+      <div class="mini-base"></div>
+    </div>
+
+    <span class="panel-label">Set Signal</span>
+    <div class="controls">
+      <button class="light-btn red selected" onclick="setLight('red')">
+        <span class="btn-icon"></span>
+        <span class="btn-text">
+          <span>Red — Stop</span>
+          <span class="btn-desc">Students must stop all activity</span>
+        </span>
+        <span class="btn-checkmark">✓</span>
+      </button>
+      <button class="light-btn orange" onclick="setLight('orange')">
+        <span class="btn-icon"></span>
+        <span class="btn-text">
+          <span>Orange — Hinga</span>
+          <span class="btn-desc">Wrap up and prepare to finish</span>
+        </span>
+        <span class="btn-checkmark">✓</span>
+      </button>
+      <button class="light-btn green" onclick="setLight('green')">
+        <span class="btn-icon"></span>
+        <span class="btn-text">
+          <span>Green — Ready</span>
+          <span class="btn-desc">Students may proceed freely</span>
+        </span>
+        <span class="btn-checkmark">✓</span>
+      </button>
+    </div>
+
+    <div class="conn-badge" id="connBadge">
+      <span class="conn-dot"></span>
+      <span id="connText">Connecting…</span>
+    </div>
+  </div>
+
+  <p class="room-code" id="roomDisplay"></p>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script>
+  const SUPABASE_URL = 'https://swaxqrkliyodlcdawile.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_P8SzHG6MuprGm5ub6YvEIw_WlUJpR0_';
+
+  let channel = null;
+  let current = 'red';
+
+  function joinRoom() {
+    const raw = document.getElementById('roomInput').value.trim();
+    let roomId = raw;
+    if (raw.includes('#room=')) roomId = raw.split('#room=')[1].split('&')[0];
+    else if (raw.includes('?room=')) roomId = raw.split('?room=')[1].split('&')[0];
+    roomId = roomId.trim().toLowerCase().replace(/[^a-z0-9]/g,'');
+    if (!roomId) { alert('Please enter a valid room code.'); return; }
+    location.hash = 'room=' + roomId;
+    initWithRoom(roomId);
+  }
+
+  function initWithRoom(roomId) {
+    document.getElementById('roomScreen').style.display = 'none';
+    document.getElementById('mainContent').classList.add('visible');
+    document.getElementById('roomDisplay').textContent = 'Room: ' + roomId;
+    connectSupabase(roomId);
+  }
+
+  window.addEventListener('DOMContentLoaded', () => {
+    const hash = new URLSearchParams(location.hash.replace('#',''));
+    const room = hash.get('room');
+    if (room) initWithRoom(room);
+  });
+
+  // ── Supabase Realtime ──────────────────────────────────────────
+  function connectSupabase(roomId) {
+    const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    const badge = document.getElementById('connBadge');
+    const text  = document.getElementById('connText');
+
+    channel = sb.channel('trafficlight:' + roomId, {
+      config: { broadcast: { ack: false } }
+    });
+
+    channel.subscribe((status) => {
+      if (status === 'SUBSCRIBED') {
+        badge.className = 'conn-badge connected';
+        text.textContent = 'Connected to classroom';
+        // Re-broadcast current state on reconnect
+        broadcast(current);
+      } else if (status === 'CHANNEL_ERROR') {
+        badge.className = 'conn-badge error';
+        text.textContent = 'Connection error';
+      } else if (status === 'CLOSED') {
+        badge.className = 'conn-badge';
+        text.textContent = 'Reconnecting…';
+      }
+    });
+  }
+
+  function broadcast(color) {
+    if (channel) {
+      channel.send({ type: 'broadcast', event: 'signal', payload: { color } });
+    }
+  }
+
+  // ── UI ────────────────────────────────────────────────────────
+  function setLight(color) {
+    current = color;
+    broadcast(color);
+
+    ['Red','Orange','Green'].forEach(c => {
+      document.getElementById('m' + c).classList.toggle('active', c.toLowerCase() === color);
+    });
+    document.querySelectorAll('.light-btn').forEach(btn => {
+      btn.classList.toggle('selected', btn.classList.contains(color));
+    });
+  }
+</script>
+</body>
+</html>

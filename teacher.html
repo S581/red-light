@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Teacher View — Traffic Light</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    min-height: 100vh;
+    background: #1a1a2e;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    color: #e0e0e0;
+    gap: 28px;
+    padding: 24px 16px;
+  }
+
+  h1 { font-size: 1.3rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9ca3c8; }
+
+  .light-box {
+    background: #111827;
+    border: 3px solid #374151;
+    border-radius: 28px;
+    padding: 24px 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    box-shadow: 0 0 60px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.05);
+    position: relative;
+  }
+  .light-box::before {
+    content: '';
+    position: absolute;
+    top: -18px; left: 50%;
+    transform: translateX(-50%);
+    width: 28px; height: 18px;
+    background: #374151;
+    border-radius: 4px 4px 0 0;
+  }
+
+  .bulb { width: 90px; height: 90px; border-radius: 50%; transition: background 0.4s ease, box-shadow 0.4s ease; }
+  .bulb.red    { background: #3b1018; box-shadow: inset 0 3px 8px rgba(0,0,0,0.5); }
+  .bulb.orange { background: #2d1e08; box-shadow: inset 0 3px 8px rgba(0,0,0,0.5); }
+  .bulb.green  { background: #0d2b17; box-shadow: inset 0 3px 8px rgba(0,0,0,0.5); }
+  .bulb.red.active    { background: radial-gradient(circle at 35% 35%, #ff8080, #e53e3e); box-shadow: 0 0 28px 10px rgba(229,62,62,0.55), inset 0 2px 6px rgba(255,255,255,0.2); }
+  .bulb.orange.active { background: radial-gradient(circle at 35% 35%, #ffd080, #dd6b20); box-shadow: 0 0 28px 10px rgba(221,107,32,0.55), inset 0 2px 6px rgba(255,255,255,0.2); }
+  .bulb.green.active  { background: radial-gradient(circle at 35% 35%, #80ff9f, #38a169); box-shadow: 0 0 28px 10px rgba(56,161,105,0.55), inset 0 2px 6px rgba(255,255,255,0.2); }
+
+  .status-badge {
+    display: flex; align-items: center; gap: 10px;
+    font-size: 1rem; font-weight: 600;
+    padding: 10px 24px; border-radius: 50px;
+    background: #111827; border: 1.5px solid #374151;
+    letter-spacing: 0.04em; text-transform: uppercase;
+    transition: color 0.4s, border-color 0.4s;
+  }
+  .status-dot { width: 12px; height: 12px; border-radius: 50%; background: #6b7280; transition: background 0.4s; }
+  .status-badge[data-color="red"]    { color: #fc8181; border-color: #e53e3e; }
+  .status-badge[data-color="red"] .status-dot    { background: #e53e3e; }
+  .status-badge[data-color="orange"] { color: #f6ad55; border-color: #dd6b20; }
+  .status-badge[data-color="orange"] .status-dot { background: #dd6b20; }
+  .status-badge[data-color="green"]  { color: #68d391; border-color: #38a169; }
+  .status-badge[data-color="green"] .status-dot  { background: #38a169; }
+
+  .pip-btn {
+    display: flex; align-items: center; gap: 10px;
+    padding: 12px 28px; border: none; border-radius: 12px;
+    background: #4f46e5; color: white;
+    font-size: 0.95rem; font-weight: 600; cursor: pointer;
+    letter-spacing: 0.03em; transition: background 0.2s, transform 0.1s;
+    box-shadow: 0 4px 16px rgba(79,70,229,0.35);
+  }
+  .pip-btn:hover { background: #6366f1; }
+  .pip-btn:active { transform: scale(0.97); }
+  .pip-btn.active { background: #065f46; box-shadow: 0 4px 16px rgba(6,95,70,0.35); }
+
+  #pipVideo { position: fixed; top: -9999px; left: -9999px; width: 120px; height: 160px; }
+
+  .conn-badge {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 0.76rem; color: #64748b;
+    padding: 6px 16px; border-radius: 50px;
+    background: #111827; border: 1px solid #1e293b;
+  }
+  .conn-dot { width: 8px; height: 8px; border-radius: 50%; background: #374151; transition: background 0.3s; }
+  .conn-badge.connected .conn-dot { background: #22c55e; animation: pulse 2s infinite; }
+  .conn-badge.connected { color: #94a3b8; }
+  .conn-badge.error .conn-dot { background: #ef4444; }
+
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(0.75)} }
+
+  .room-code {
+    font-size: 0.72rem; color: #475569; text-align: center;
+    font-family: monospace; letter-spacing: 0.1em;
+  }
+
+  .pole { width: 12px; height: 40px; background: #374151; border-radius: 2px; margin: 0 auto; }
+  .pole-base { width: 60px; height: 8px; background: #374151; border-radius: 4px; margin: 0 auto; }
+</style>
+</head>
+<body>
+
+<h1>🚦 Teacher View</h1>
+
+<div style="display:flex;flex-direction:column;align-items:center;gap:0">
+  <div class="light-box" id="trafficLight">
+    <div class="bulb red active" id="bulbRed"></div>
+    <div class="bulb orange" id="bulbOrange"></div>
+    <div class="bulb green" id="bulbGreen"></div>
+  </div>
+  <div class="pole"></div>
+  <div class="pole-base"></div>
+</div>
+
+<div class="status-badge" id="statusBadge" data-color="red">
+  <span class="status-dot"></span>
+  <span id="statusText">Stop</span>
+</div>
+
+<button class="pip-btn" id="pipBtn" onclick="togglePip()">
+  📺 Show in Picture-in-Picture
+</button>
+
+<button class="pip-btn" id="bgBtn" onclick="toggleBg()" style="background:#1e293b; box-shadow: 0 4px 16px rgba(0,0,0,0.3); font-size:0.82rem; padding: 9px 20px;">
+  🟩 Switch to Green Screen background
+</button>
+
+<div class="conn-badge" id="connBadge">
+  <span class="conn-dot"></span>
+  <span id="connText">Connecting…</span>
+</div>
+
+<p class="room-code" id="roomDisplay"></p>
+
+<!-- PiP canvas — 240×320 px (2x resolution) -->
+<canvas id="pipCanvas" width="240" height="320" style="display:none"></canvas>
+<video id="pipVideo" autoplay muted playsinline></video>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script>
+  const SUPABASE_URL = 'https://swaxqrkliyodlcdawile.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_P8SzHG6MuprGm5ub6YvEIw_WlUJpR0_';
+
+  const COLORS = {
+    red:    { label: 'Stop',  glow: 'rgba(229,62,62,0.6)'   },
+    orange: { label: 'Hinga', glow: 'rgba(221,107,32,0.6)'  },
+    green:  { label: 'Ready', glow: 'rgba(56,161,105,0.6)'  },
+  };
+
+  let pipBg = 'dark';
+
+  // ── Room ID from URL hash ──────────────────────────────────────
+  function getRoomId() {
+    const hash = location.hash.replace('#', '');
+    const params = new URLSearchParams(hash);
+    let room = params.get('room');
+    if (!room) {
+      room = Math.random().toString(36).slice(2, 8);
+      location.hash = 'room=' + room;
+    }
+    return room;
+  }
+
+  const roomId = getRoomId();
+  const channelName = 'trafficlight:' + roomId;
+  document.getElementById('roomDisplay').textContent = 'Room: ' + roomId;
+
+  // ── Supabase Realtime ──────────────────────────────────────────
+  const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+  const connBadge = document.getElementById('connBadge');
+  const connText  = document.getElementById('connText');
+
+  const channel = sb.channel(channelName, {
+    config: { broadcast: { ack: false } }
+  });
+
+  channel
+    .on('broadcast', { event: 'signal' }, ({ payload }) => {
+      if (payload && COLORS[payload.color]) {
+        setLight(payload.color);
+        connText.textContent = 'Connected · signal received';
+      }
+    })
+    .subscribe((status) => {
+      if (status === 'SUBSCRIBED') {
+        connBadge.className = 'conn-badge connected';
+        connText.textContent = 'Connected · waiting for monitor';
+      } else if (status === 'CHANNEL_ERROR') {
+        connBadge.className = 'conn-badge error';
+        connText.textContent = 'Connection error';
+      } else if (status === 'CLOSED') {
+        connBadge.className = 'conn-badge';
+        connText.textContent = 'Reconnecting…';
+      }
+    });
+
+  // ── Light logic ────────────────────────────────────────────────
+  let currentColor = 'red';
+
+  function setLight(color) {
+    currentColor = color;
+    ['red','orange','green'].forEach(c => {
+      document.getElementById('bulb' + c[0].toUpperCase() + c.slice(1))
+        .classList.toggle('active', c === color);
+    });
+    const badge = document.getElementById('statusBadge');
+    badge.setAttribute('data-color', color);
+    document.getElementById('statusText').textContent = COLORS[color].label;
+  }
+
+  // ── Canvas for PiP (small 120×160) ────────────────────────────
+  function lighten(hex) {
+    const r = parseInt(hex.slice(1,3),16), g = parseInt(hex.slice(3,5),16), b = parseInt(hex.slice(5,7),16);
+    const m = v => Math.min(255, Math.round(v + (255-v)*0.55));
+    return `rgb(${m(r)},${m(g)},${m(b)})`;
+  }
+
+  // Layout for 240×320 canvas (2x resolution)
+  const R = 36;
+  const GAP = 76;
+  const B1Y = 56;
+  const B2Y = B1Y + GAP;
+  const B3Y = B2Y + GAP;
+  const HX = 60;
+  const HY = 10;
+  const HW = 120;
+  const HH = (B3Y + R + 10) - HY;
+  const FONT_SIZE = 24;
+  const TEXT_Y = HY + HH + 10 + FONT_SIZE;
+
+  const BULB_DATA = [
+    { id:'red',    y: B1Y, active:'#e53e3e', off:'#3b1018', glow:'rgba(229,62,62,0.7)' },
+    { id:'orange', y: B2Y, active:'#dd6b20', off:'#2d1e08', glow:'rgba(221,107,32,0.7)' },
+    { id:'green',  y: B3Y, active:'#38a169', off:'#0d2b17', glow:'rgba(56,161,105,0.7)' },
+  ];
+
+  function drawCanvas() {
+    const canvas = document.getElementById('pipCanvas');
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
+
+    ctx.fillStyle = pipBg === 'greenscreen' ? '#00b140' : '#1a1a2e';
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.fillStyle = '#111827';
+    ctx.strokeStyle = '#374151';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(HX, HY, HW, HH, 10); ctx.fill(); ctx.stroke();
+
+    BULB_DATA.forEach(b => {
+      const active = b.id === currentColor;
+      ctx.beginPath(); ctx.arc(W/2, b.y, R, 0, Math.PI*2);
+      if (active) {
+        ctx.shadowColor = b.glow; ctx.shadowBlur = 12;
+        const g = ctx.createRadialGradient(W/2-3, b.y-3, 1, W/2, b.y, R);
+        g.addColorStop(0, lighten(b.active)); g.addColorStop(1, b.active);
+        ctx.fillStyle = g;
+      } else {
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = b.off;
+      }
+      ctx.fill(); ctx.shadowBlur = 0;
+    });
+
+    ctx.fillStyle = pipBg === 'greenscreen' ? '#000' : '#9ca3c8';
+    ctx.font = `bold ${FONT_SIZE}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText(COLORS[currentColor].label.toUpperCase(), W/2, TEXT_Y);
+  }
+
+  function toggleBg() {
+    pipBg = pipBg === 'dark' ? 'greenscreen' : 'dark';
+    const btn = document.getElementById('bgBtn');
+    btn.textContent = pipBg === 'dark'
+      ? '🟩 Switch to Green Screen background'
+      : '⬛ Switch to Dark background';
+  }
+
+  let videoReady = null;
+
+  function startCanvasStream() {
+    if (videoReady) return videoReady;
+    videoReady = new Promise((resolve, reject) => {
+      const canvas = document.getElementById('pipCanvas');
+      const stream = canvas.captureStream(30);
+      const video  = document.getElementById('pipVideo');
+      video.srcObject = stream;
+      drawCanvas();
+      video.addEventListener('loadedmetadata', async () => {
+        try { await video.play(); resolve(video); } catch(e) { reject(e); }
+      }, { once: true });
+      video.play().then(() => {
+        if (video.readyState >= 1) resolve(video);
+      }).catch(() => {});
+    });
+    (function loop(){ drawCanvas(); requestAnimationFrame(loop); })();
+    return videoReady;
+  }
+
+  async function togglePip() {
+    if (!document.pictureInPictureEnabled) { alert('Picture-in-Picture not supported in this browser.'); return; }
+    const btn = document.getElementById('pipBtn');
+    btn.textContent = '⏳ Starting…'; btn.disabled = true;
+    try {
+      const video = await startCanvasStream();
+      if (document.pictureInPictureElement) {
+        await document.exitPictureInPicture();
+      } else {
+        await video.requestPictureInPicture();
+      }
+    } catch(e) {
+      alert('PiP error: ' + e.message);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  document.getElementById('pipVideo').addEventListener('enterpictureinpicture', () => {
+    const btn = document.getElementById('pipBtn');
+    btn.textContent = '✅ In Picture-in-Picture'; btn.classList.add('active');
+  });
+  document.getElementById('pipVideo').addEventListener('leavepictureinpicture', () => {
+    const btn = document.getElementById('pipBtn');
+    btn.textContent = '📺 Show in Picture-in-Picture'; btn.classList.remove('active');
+  });
+
+  startCanvasStream().catch(() => {});
+</script>
+</body>
+</html>
